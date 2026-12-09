@@ -69,9 +69,10 @@ for i, a in enumerate(P):
            and abs(b['meta'].get('y', -99) - a['meta'].get('y', -99)) > 2:
             flag(f"ORDER: en {a['region']} whiteout y={b['meta'].get('y')} {b['bb']} se come dígito previo {a['bb']}")
 
-# 4) whiteouts no tocan cuerdas vecinas
+# 4) whiteouts no tocan cuerdas vecinas (el TS es la excepción de grabado: corta el
+#    sistema completo por diseño, como las cifras de compás en una partitura impresa)
 for p in P:
-    if p['kind'] != 'whiteout':
+    if p['kind'] != 'whiteout' or p['meta'].get('ts'):
         continue
     ys = R.get(p['region'], {}).get('ys')
     if not ys:
@@ -152,6 +153,7 @@ for p in P:
             flag(f"BARRA grosor fuera de sistema: {p['region']} w={p['meta'].get('w')}")
 
 # 8) TS apilada: numerador/denominador sin invadir la línea media ni cruzar cuerdas
+#    salvo que un whiteout de la misma región las cubra (grabado de partitura).
 for p in P:
     if p['kind'] == 'sym' and p['meta'].get('part') in ('num', 'den'):
         r = R.get(p['region'], {})
@@ -163,15 +165,24 @@ for p in P:
             flag(f"TS numerador invade línea media: {p['region']} {p['bb']} (media y={ymid})")
         if p['meta']['part'] == 'den' and p['bb'][1] < ymid + 2:
             flag(f"TS denominador invade línea media: {p['region']} {p['bb']}")
+        whs = [w['bb'] for w in P if w['kind'] == 'whiteout' and w['region'] == p['region']]
         for y in ys:
             if p['bb'][1] < y < p['bb'][3]:
-                flag(f"TS '{p['meta']['part']}' cruza cuerda y={y} sin whiteout: {p['region']} {p['bb']}")
+                covered = any(w[0] <= p['bb'][0] and p['bb'][2] <= w[2] and w[1] <= y <= w[3]
+                              for w in whs)
+                if not covered:
+                    flag(f"TS '{p['meta']['part']}' cruza cuerda y={y} sin whiteout: {p['region']} {p['bb']}")
 
-# 9) jerarquía tipográfica TIT > LAB > signos > DES
+# 9) jerarquía tipográfica TIT > LAB > signos > DES, y el TS con escala propia
+#    de partitura (tinta entre 1.25 y 2.4 pasos de cuerda, mayor que un dígito de traste).
 s = m.FSIZES
-signs = max(s['NUM'], s['TEC'], s['SM'], s['TS'])
+signs = max(s['NUM'], s['TEC'], s['SM'])
 if not (s['TIT'] > s['LAB'] > signs > s['DES']):
     flag(f"JERARQUÍA: {s} — se exige TIT({s['TIT']}) > LAB({s['LAB']}) > signos({signs}) > DES({s['DES']})")
+if not (1.25 * m.STAFF_STEP <= s['TS'] <= 2.4 * m.STAFF_STEP):
+    flag(f"TS ESCALA: {s['TS']}pt fuera del rango {1.25*m.STAFF_STEP:.0f}–{2.4*m.STAFF_STEP:.0f}pt")
+if not (1.0 * m.STAFF_STEP <= s['TSS'] <= 1.6 * m.STAFF_STEP):
+    flag(f"TSS ESCALA: {s['TSS']}pt fuera del rango {1.0*m.STAFF_STEP:.0f}–{1.6*m.STAFF_STEP:.0f}pt")
 
 # 9b) centrado óptico del bloque de signos dentro del pentagrama de su celda/sistema
 

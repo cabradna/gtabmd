@@ -42,7 +42,8 @@ F_DES = F('DejaVuSans.ttf',       15, 'DES')
 F_NUM = F('DejaVuSans-Bold.ttf',  24, 'NUM')
 F_TEC = F('DejaVuSans-Bold.ttf',  22, 'TEC')
 F_SM  = F('DejaVuSans-Bold.ttf',  20, 'SM')
-F_TS  = F('DejaVuSerif-Bold.ttf', 22, 'TS')
+F_TS  = F('DejaVuSerif-Bold.ttf', 44, 'TS')   # cifra de compás en la lámina: escala de inspección
+F_TSS = F('DejaVuSerif-Bold.ttf', 30, 'TSS')  # cifra de compás en los sistemas de fraseo
 # ------------------------------------------------------------
 
 # ---------- instrumentación (no altera el dibujo) ----------
@@ -141,15 +142,28 @@ def sym_above(ys, si, x, s, font, fill=GREY):
     _rec('sym', bb, s=s, si=si)
     return bb
 
-def ts(ys, x, a, b):
-    """Métrica serif apilada sobre la línea media, con whiteout (estilo partitura)."""
+def ts(ys, x, a, b, font=F_TS, center=False, gap=8):
+    """Métrica serif apilada con estilo propio de partitura: numerador y denominador
+    se traban alrededor de la línea media con un gap fijo (como el grabado real, donde
+    las cifras del compás casi se tocan), con whiteout que corta las cuerdas a su paso.
+    Con center=True, x es el centro de la columna y el par se centra por tinta."""
     ymid = ys[2]
-    for s, part, yc in ((a, 'num', (ys[1] + ymid) / 2), (b, 'den', (ymid + ys[3]) / 2)):
-        b0 = d.textbbox((0, 0), s, font=F_TS)
-        bb = d.textbbox((x, yc - (b0[1] + b0[3]) / 2), s, font=F_TS)
-        d.rectangle([bb[0] - 3, bb[1] - 2, bb[2] + 3, bb[3] + 2], fill=PAPER)
-        d.text((x, yc - (b0[1] + b0[3]) / 2), s, fill=INK, font=F_TS)
-        _rec('whiteout', [bb[0] - 3, bb[1] - 2, bb[2] + 3, bb[3] + 2], y=yc, si=None)
+    parts = []
+    for s, part in ((a, 'num'), (b, 'den')):
+        b0 = d.textbbox((0, 0), s, font=font)
+        parts.append((s, part, b0))
+    if center:
+        w = max(p[2][2] - p[2][0] for p in parts)
+        x = x - w / 2 - min(p[2][0] for p in parts)
+    h_num = parts[0][2][3] - parts[0][2][1]
+    h_den = parts[1][2][3] - parts[1][2][1]
+    tops = {'num': ymid - gap / 2 - h_num, 'den': ymid + gap / 2}
+    for s, part, b0 in parts:
+        ty = tops[part] - b0[1]
+        bb = d.textbbox((x, ty), s, font=font)
+        d.rectangle([bb[0] - 4, bb[1] - 3, bb[2] + 4, bb[3] + 3], fill=PAPER)
+        d.text((x, ty), s, fill=INK, font=font)
+        _rec('whiteout', [bb[0] - 4, bb[1] - 3, bb[2] + 4, bb[3] + 3], y=(bb[1] + bb[3]) / 2, si=None, ts=True)
         _rec('sym', bb, s=s, part=part)
 
 # Silencio de negra: contorno propio (40 vértices) de la forma canónica, medido sobre
@@ -269,7 +283,7 @@ bar(cx+222,ys,3); bar(cx+232,ys,6)
 rep_dots(cx+302,ys); bar(cx+320,ys,3); bar(cx+328,ys,3)
 cx, ys = cell(0,3, 10, "Métrica (serif)", "4/4 · 3/4 · 6/8 — apilada, estilo partitura")
 for i,(a,b) in enumerate([('4','4'),('3','4'),('6','8')]):
-    ts(ys, cx+128+i*100, a, b)
+    ts(ys, cx+144+i*92, a, b, center=True)
 cx, ys = cell(1,3, 11, "Repetición / sección", "xN tras el compás · [Etiqueta] rotula")
 sym(cx+147, ys[0]-24, "x3", F_SM, INK, anchor='ld'); sym(cx+257, ys[0]-24, "[Solo]", F_SM, INK, anchor='ld')
 cx, ys = cell(2,3, 12, "Candidatos v2", "vibrato · dead x · palm mute · armónicos")
@@ -296,7 +310,7 @@ ysB = staff(sx0, sxB1, yB, step=26)
 
 CUR['region'] = 'phraseA'
 fx = sx0+70
-ts(ysA, fx-40, '4', '4')
+ts(ysA, fx-32, '4', '4', F_TSS)
 b1 = num(ysA,2,fx+10,"5",F_SM); b2 = num(ysA,2,fx+80,"7",F_SM); slur(ysA,2,b1,b2)
 ghost(ysA,2,fx+170,"5",F_SM)
 b1 = num(ysA,2,fx+270,"5",F_SM); b2 = num(ysA,2,fx+370,"3",F_SM); slide(ysA,2,b1,b2)
@@ -311,7 +325,7 @@ sym(cx2+357, ysA[0]-24, "x2", F_SM, INK, anchor='ld')
 
 CUR['region'] = 'phraseB'
 fx = sx0+70
-ts(ysB, fx-40, '4', '4')
+ts(ysB, fx-32, '4', '4', F_TSS)
 num(ysB,2,fx+40,"7",F_SM); sym_above(ysB,2,fx+78,"~",F_TEC)
 chord(ysB,[1,2,3],fx+190,"5",F_SM)
 bar(fx+325, ysB, 3)
