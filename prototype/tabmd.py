@@ -29,7 +29,7 @@ MAX_NUMERATOR = 64
 
 TS_RE = re.compile(r"^(\d+)/(\d+)$")
 FIGURE_RE = re.compile(r"^:(\d+)$")
-NOTE_RE = re.compile(r"^(\d+)/([1-6])$")
+NOTE_RE = re.compile(r"^([xX]|\d+)/([1-6])$")
 TECH_RE = re.compile(r"^(\d+)([hpsb])(\d+)/([1-6])$")
 LOOSE_NOTE_RE = re.compile(r"^(\d+)/(\d+)$")
 REPEAT_RE = re.compile(r"^x(\d+)$")
@@ -41,11 +41,11 @@ SECTION_RE = re.compile(r"^\[(.+)\]$")
 
 @dataclass
 class Note:
-    fret: int
+    fret: int | None          # None = dead note («x», mano apagada sobre la cuerda)
     string: int
 
     def glyph(self) -> str:
-        return str(self.fret)
+        return "x" if self.fret is None else str(self.fret)
 
 
 @dataclass
@@ -115,7 +115,8 @@ def _parse_note_or_technique(token: str):
         return Technique(int(m[1]), m[2], int(m[3]), int(m[4]))
     m = NOTE_RE.match(token)
     if m:
-        return Note(int(m[1]), int(m[2]))
+        fret = None if m[1] in ("x", "X") else int(m[1])
+        return Note(fret, int(m[2]))
     return None
 
 

@@ -72,15 +72,25 @@ def test_acorde_alineado_en_columna():
     assert g.index("3") == d.index("3")
 
 
+def test_dead_note_cuenta_y_renderiza():
+    doc = parse("4/4 x/2 x/2 x/2 x/2 |\n")
+    assert validate(doc) == []
+    out = render_measure(doc.measures[0])
+    b = out[1]
+    assert b.startswith("B|") and b.count("x") == 4, b
+
+
 if __name__ == "__main__":
     fallos = 0
+    total = 0
     for nombre in sorted(dir()):
         if nombre.startswith("test_"):
+            total += 1
             try:
                 globals()[nombre]()
                 print(f"PASS  {nombre}")
             except AssertionError as exc:
                 fallos += 1
                 print(f"FAIL  {nombre}: {exc!r}")
-    print(f"\n{'OK: 5/5' if fallos == 0 else f'FALLOS: {fallos}'}")
+    print(f"\n{'OK: %d/%d' % (total, total) if fallos == 0 else f'FALLOS: {fallos} de {total}'}")
     sys.exit(1 if fallos else 0)
